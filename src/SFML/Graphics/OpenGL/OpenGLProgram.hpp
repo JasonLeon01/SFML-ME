@@ -60,7 +60,7 @@ public:
                                                                   const rhi::Buffer&                           output);
 
     void setUniform(const std::string& name, rhi::UniformType type, const void* values, std::size_t count) override;
-    void setSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current) override;
+    void updateSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current) override;
     [[nodiscard]] unsigned int nativeHandle() const override
     {
         return m_shaderProgram;

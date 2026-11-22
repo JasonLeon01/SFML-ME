@@ -542,7 +542,7 @@ bool OpenGLProgram::geometryAvailable()
 #endif
 }
 
-void OpenGLProgram::setSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current)
+void OpenGLProgram::updateSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current)
 {
     if (!m_shaderProgram)
         return;

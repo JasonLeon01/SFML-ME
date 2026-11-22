@@ -640,7 +640,7 @@ bool VulkanProgram::writeUniform(const std::string& name, ShaderUniformType type
     return found;
 }
 
-void VulkanProgram::setSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current)
+void VulkanProgram::updateSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current)
 {
     const std::lock_guard lock(m_impl->uniformsMutex);
     const auto            samplerName = translatedName(name);
