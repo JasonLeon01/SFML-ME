@@ -930,7 +930,8 @@ bool VulkanDevice::uploadPixels(const std::shared_ptr<VulkanImage>& image,
     region.imageOffset      = {static_cast<std::int32_t>(offset.x), static_cast<std::int32_t>(offset.y), 0};
     region.imageExtent      = {size.x, size.y, 1};
     context()->vk.CmdCopyBufferToImage(command, buffer.buffer, image->image, image->layout, 1, &region);
-    transition(*image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    // Keep the transfer destination layout until the next use. A growing atlas can
+    // then copy these pixels with a direct transfer-write to transfer-read dependency.
     retain(image);
     return true;
 }

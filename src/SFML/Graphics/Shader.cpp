@@ -653,8 +653,8 @@ void Shader::refreshSamplers() const
 
     // Serialize only changes. Another shader wrapper (or a direct RHI caller)
     // can change the same program, and Texture::swap/resize can replace a resource.
-    const std::lock_guard lock(program->m_samplerMutex);
-    const auto            revision = program->m_samplerRevision.load(std::memory_order_relaxed);
+    const std::scoped_lock lock(program->m_samplerMutex);
+    const auto             revision = program->m_samplerRevision.load(std::memory_order_relaxed);
     if (current(revision))
         return;
     for (const auto& [name, binding] : m_samplers)

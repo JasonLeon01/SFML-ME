@@ -828,8 +828,8 @@ private:
     struct SamplerBinding
     {
         const Texture*                           source{};
-        mutable std::atomic<const rhi::Texture*> resource{};
-        mutable std::atomic<std::uint64_t>       revision{};
+        mutable std::atomic<const rhi::Texture*> resource{nullptr};
+        mutable std::atomic<std::uint64_t>       revision{0};
     };
     std::shared_ptr<rhi::ShaderProgram>             m_resource;
     std::unordered_map<std::string, SamplerBinding> m_samplers;

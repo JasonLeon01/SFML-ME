@@ -163,7 +163,7 @@ public:
     [[nodiscard]] static ProgramResource* from(rhi::ShaderProgram& program);
     void setSampler(const std::string& name, std::shared_ptr<rhi::Texture> texture, bool current) final
     {
-        const std::lock_guard lock(m_samplerMutex);
+        const std::scoped_lock lock(m_samplerMutex);
         updateSampler(name, std::move(texture), current);
         ++m_samplerRevision;
     }

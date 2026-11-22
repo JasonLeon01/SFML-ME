@@ -160,7 +160,7 @@ class DirectXProgram;
 
 ProgramResource* ProgramResource::from(rhi::ShaderProgram& program)
 {
-    const auto type = program.implementationType();
+    const auto* const type = program.implementationType();
     if (type == resourceType<OpenGLProgram>() || type == resourceType<VulkanProgram>() ||
         type == resourceType<MetalProgram>() || type == resourceType<DirectXProgram>())
         return static_cast<ProgramResource*>(&program);

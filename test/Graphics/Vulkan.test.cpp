@@ -5,12 +5,19 @@
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/Shader.hpp>
 #include <SFML/Graphics/Sprite.hpp>
+#include <SFML/Graphics/Texture.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <GraphicsUtil.hpp>
 #include <WindowUtil.hpp>
+#include <algorithm>
 #include <array>
+#include <utility>
+#include <vector>
+
+#include <cstdint>
 
 TEST_CASE("[Graphics] Vulkan keeps submitted draws and their descriptor contents ordered", runDisplayTests())
 {
@@ -93,4 +100,71 @@ TEST_CASE("[Graphics] Vulkan buffer writes preserve earlier submitted draws", ru
     const auto pixels = target.getTexture().copyToImage();
     CHECK(pixels.getPixel({4, 4}) == sf::Color::Red);
     CHECK(pixels.getPixel({12, 4}) == sf::Color::Green);
+}
+
+TEST_CASE("[Graphics] Vulkan preserves pending texture uploads when growing a glyph atlas", runDisplayTests())
+{
+    const auto device = sf::rhi::getDevice();
+    if (!device || device->backend() != sf::GraphicsBackend::Vulkan)
+        SKIP("Requires Vulkan");
+
+    const sf::Image   first({38, 39}, sf::Color::Red);
+    const bool        sampleBeforeUpload = GENERATE(false, true);
+    sf::RenderTexture target({256, 256});
+
+    const auto matchesPatch = [](const sf::Image& pixels, const sf::Image& patch, sf::Vector2u origin)
+    {
+        if (origin.x + patch.getSize().x > pixels.getSize().x || origin.y + patch.getSize().y > pixels.getSize().y)
+            return false;
+        for (unsigned int y = 0; y < patch.getSize().y; ++y)
+        {
+            const auto* row    = patch.getPixelsPtr() + 4 * y * patch.getSize().x;
+            const auto* actual = pixels.getPixelsPtr() + 4 * ((origin.y + y) * pixels.getSize().x + origin.x);
+            if (!std::equal(row, row + 4 * patch.getSize().x, actual))
+                return false;
+        }
+        return true;
+    };
+
+    struct Page
+    {
+        sf::Texture old;
+        sf::Texture grown;
+        sf::Image   second;
+    };
+    for (unsigned int batch = 0; batch < 6; ++batch)
+    {
+        // Record the patch writes and copies for several pages before any CPU readback.
+        std::vector<Page> pages;
+        for (unsigned int i = 0; i < 8; ++i)
+        {
+            sf::Image second({38, 38}, sf::Color::Transparent);
+            for (unsigned int y = 2; y < 36; ++y)
+                for (unsigned int x = 2; x < 36; ++x)
+                    second.setPixel({x, y},
+                                    {255, 255, 255, static_cast<std::uint8_t>(1 + (3 * x + 7 * y + 8 * batch + i) % 255)});
+
+            sf::Texture old(sf::Image({128, 128}, sf::Color::Transparent));
+            old.update(first, {35, 70});
+            if (sampleBeforeUpload)
+                target.draw(sf::Sprite(old), sf::BlendNone);
+            old.update(second, {73, 70});
+            sf::Texture grown(sf::Vector2u{256, 256});
+            grown.update(old);
+            grown.update(first, {0, 146});
+            pages.push_back({std::move(old), std::move(grown), std::move(second)});
+        }
+        for (const auto& page : pages)
+        {
+            const sf::Sprite glyph(page.grown, {{73, 70}, sf::Vector2i(page.second.getSize())});
+            target.draw(glyph, sf::BlendNone);
+            target.display();
+            const auto pixels = page.grown.copyToImage();
+            REQUIRE(matchesPatch(page.old.copyToImage(), page.second, {73, 70}));
+            REQUIRE(matchesPatch(pixels, first, {35, 70}));
+            REQUIRE(matchesPatch(pixels, page.second, {73, 70}));
+            REQUIRE(matchesPatch(pixels, first, {0, 146}));
+            REQUIRE(matchesPatch(target.getTexture().copyToImage(), page.second, {}));
+        }
+    }
 }
