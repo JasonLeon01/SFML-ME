@@ -1,6 +1,7 @@
 #include <SFML/Graphics/Font.hpp>
 #include <SFML/Graphics/GraphicsBackend.hpp>
 #include <SFML/Graphics/Image.hpp>
+#include <SFML/Graphics/RHI/Device.hpp>
 #include <SFML/Graphics/RectangleShape.hpp>
 #include <SFML/Graphics/RenderTexture.hpp>
 #include <SFML/Graphics/RenderWindow.hpp>
@@ -389,6 +390,38 @@ fragment float4 main0(constant Colors& colors [[buffer(1)]]) {
     shader.setUniform("shades", sf::Glsl::Vec4(0.f, 0.f, 1.f, 1.f));
     target.display();
     CHECK(target.getTexture().copyToImage().getPixel({8, 8}) == sf::Color::Green);
+}
+
+TEST_CASE("[Graphics] Interleave direct target views with SFML draws", runDisplayTests())
+{
+    sf::RenderTexture image({16, 16});
+    image.clear(sf::Color::Black);
+    const auto target = sf::rhi::getRenderTarget(image);
+    REQUIRE(target);
+    auto state = sf::rhi::getTargetState(image);
+
+    std::array vertices{sf::Vertex{{0, 0}, sf::Color::Red},
+                        sf::Vertex{{16, 0}, sf::Color::Red},
+                        sf::Vertex{{0, 16}, sf::Color::Red},
+                        sf::Vertex{{16, 16}, sf::Color::Red}};
+    target->commands().draw(state, vertices.data(), vertices.size(), sf::PrimitiveType::TriangleStrip);
+    state.viewport = {{8, 0}, {8, 16}};
+    for (auto& vertex : vertices)
+        vertex.color = sf::Color::Green;
+    target->commands().draw(state, vertices.data(), vertices.size(), sf::PrimitiveType::TriangleStrip);
+
+    state.scissor = {{2, 2}, {3, 3}};
+    target->commands().clear(state, sf::Color::Blue);
+    sf::RectangleShape shape({2, 2});
+    shape.setFillColor(sf::Color::Magenta);
+    image.draw(shape);
+    image.display();
+
+    const auto pixels = image.getTexture().copyToImage();
+    CHECK(pixels.getPixel({1, 1}) == sf::Color::Magenta);
+    CHECK(pixels.getPixel({3, 3}) == sf::Color::Blue);
+    CHECK(pixels.getPixel({6, 6}) == sf::Color::Red);
+    CHECK(pixels.getPixel({12, 6}) == sf::Color::Green);
 }
 
 TEST_CASE("[Graphics] Render streamed vertices and glyphs with attachments", runDisplayTests())
