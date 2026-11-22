@@ -71,6 +71,7 @@ public:
     {
         std::array<VkDescriptorSet, 3> sets{};
         std::uint32_t                  count{};
+        std::uint32_t                  dynamicOffset{};
     };
 
     [[nodiscard]] static std::shared_ptr<VulkanProgram> create(
