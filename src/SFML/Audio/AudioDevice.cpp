@@ -28,6 +28,10 @@
 #include <SFML/Audio/AudioDevice.hpp>
 #include <SFML/Audio/PlaybackDevice.hpp>
 
+#ifdef SFML_SYSTEM_EMSCRIPTEN
+#include <SFML/Audio/Emscripten/WebMusic.hpp>
+#endif
+
 #ifdef SFML_SYSTEM_HARMONY
 #include <SFML/Audio/OpenHarmonyAudio.hpp>
 #include <SFML/Audio/OpenHarmonyPlaybackDevice.hpp>
@@ -172,6 +176,20 @@ ma_engine* AudioDevice::getEngine()
 
     return nullptr;
 }
+
+
+////////////////////////////////////////////////////////////
+#ifdef SFML_SYSTEM_EMSCRIPTEN
+std::optional<int> AudioDevice::getWebPlaybackDeviceIndex()
+{
+    auto* instance = getInstance();
+    if (!instance || !instance->m_engine || !instance->m_context || !instance->m_playbackDevice ||
+        getCurrentDeviceSelection().useNull || instance->m_context->backend != ma_backend_webaudio)
+        return std::nullopt;
+
+    return instance->m_playbackDevice->webaudio.deviceIndex;
+}
+#endif
 
 
 ////////////////////////////////////////////////////////////
@@ -511,6 +529,9 @@ void AudioDevice::setGlobalVolume(float volume)
 {
     // Store the volume in case no audio device exists yet
     getListenerProperties().volume = volume;
+#ifdef SFML_SYSTEM_EMSCRIPTEN
+    WebMusic::setMasterGain(volume * 0.01f);
+#endif
 
     auto* instance = getInstance();
 

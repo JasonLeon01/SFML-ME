@@ -109,9 +109,15 @@ origin rules still apply. Host resource downloads are independent of SFML Networ
   resources; transparent context restoration is not implemented.
 - Audio is unlocked by user interaction. Sound, Music, SoundStream, Listener,
   effects and the existing audio codecs use the existing mixer and codecs.
-  This main-thread implementation uses miniaudio's ScriptProcessorNode path;
-  browsers may report a deprecation warning. Long uninterrupted C++ work can
-  interrupt playback, so continue yielding regularly.
+  `sf::Music` schedules a bounded amount of mixed PCM ahead on the browser's
+  audio clock. Each track has its own queue: a busy game thread need not interrupt
+  already queued music, and a new sound effect does not wait behind it. Music is
+  still streamed, not preloaded in full. Stalls longer than the queued audio can
+  still cause a gap. Track volume and listener volume are applied after music
+  effects and affect queued samples immediately; changes to effects and other
+  mix parameters apply as new samples are rendered. `sf::Sound` and other
+  `sf::SoundStream` subclasses use the low-latency ScriptProcessorNode output;
+  browsers may warn that it is deprecated.
 - Recording uses the default microphone and requires localhost or HTTPS plus
   browser permission. `SoundRecorder::start()` waits for the permission decision
   while allowing browser events to run, and returns false on denial/failure.
